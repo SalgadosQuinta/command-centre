@@ -1344,6 +1344,42 @@ function extractObj(src, name){
     // An unchanged pull must be a no-op, not a write
     assert(await MP.syncAll() === 0, 'syncing again changes nothing');
 
+    // A project created in Money (e.g. by Tapiwa) must reach the console
+    famProjects.push({id:'fp-tap', name:'Chicken run repairs', outcome:'Foxproof by spring',
+      status:'active', target_date:'2026-12-01', budget:400, currency:'GBP',
+      space:'farm', gtd_ref:null, archived:false});
+    const beforeCount = PS.all().length;
+    const adopted = await MP.syncAll();
+    assert(adopted === 1, 'the Money-created project is brought into GTD');
+    assert(PS.all().length === beforeCount + 1, 'exactly one GTD project created');
+    const tap = PS.all().find(x => x.name === 'Chicken run repairs');
+    assert(tap, 'it appears in GTD by name');
+    assert(tap.desiredOutcome === 'Foxproof by spring', 'outcome carried across');
+    assert(tap.targetDate === '2026-12-01', 'target date carried across');
+    assert(/Family Money/.test(tap.notes) && /TRJ Farms/.test(tap.notes), 'its origin is recorded');
+    const linkBack = patches.find(x => x.gtd_ref === tap.id);
+    assert(linkBack, 'the Money row is linked back to the new GTD project');
+
+    // and must not be adopted twice on the next sync
+    const again = await MP.syncAll();
+    assert(PS.all().filter(x => x.name === 'Chicken run repairs').length === 1,
+      'a second sync does not create a duplicate');
+    assert(again === 0, 'nothing further to do once linked');
+
+    // If the link-back fails, no orphan is left behind to be recreated forever
+    famProjects.push({id:'fp-fail', name:'Will not link', status:'active', space:'family', gtd_ref:null, archived:false});
+    const realFetch = w.fetch;
+    w.fetch = (url, opts) => {
+      if(String(url).includes('fam_projects') && opts && opts.method === 'PATCH')
+        return Promise.reject(new TypeError('Failed to fetch'));
+      return realFetch(url, opts);
+    };
+    const n2 = await MP.syncAll();
+    w.fetch = realFetch;
+    assert(!PS.all().some(x => x.name === 'Will not link'),
+      'a project that could not be linked is not left orphaned in GTD');
+    assert(n2 === 0, 'and is not counted as adopted');
+
     // The modal offers the control and states the link honestly
     w.eval('UI').projectModal(proj.id);
     await new Promise(r=>setTimeout(r,200));

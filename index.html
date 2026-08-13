@@ -3143,12 +3143,45 @@ const MoneyProjectService={
     ProjectService.update(p.id,diff);
     return true;
   },
+  /* A project created in Money (by Rodney or Tapiwa) has no gtd_ref, so it
+     would never appear in the console. Adopt it: create the GTD project, then
+     write the id back so the pair is linked from then on. Guarded by
+     adopted_ids so a failed write-back cannot create a second GTD project on
+     the next sync. */
+  adopted:new Set(),
+  async adopt(row){
+    if(!row||row.gtd_ref||this.adopted.has(row.id)) return false;
+    this.adopted.add(row.id);
+    const p=ProjectService.create({
+      name:row.name,
+      desiredOutcome:row.outcome||"",
+      status:this.toGtdStatus(row.status),
+      targetDate:row.target_date||null,
+      notes:"Created in Family Money"+(row.space==="farm"?" (TRJ Farms)":"")+"."
+    });
+    try{
+      await CloudService.api("fam_projects?id=eq."+row.id,{method:"PATCH",
+        body:{gtd_ref:p.id,gtd_synced_at:new Date().toISOString()}});
+      row.gtd_ref=p.id;
+      return true;
+    }catch(e){
+      // Could not link: remove the local copy rather than leave an orphan
+      // that would be recreated on every future sync.
+      ProjectService.remove(p.id);
+      this.adopted.delete(row.id);
+      return false;
+    }
+  },
   async syncAll(){
     await this.load(true);
-    let n=0;
-    (this.rows||[]).forEach(r=>{ if(r.gtd_ref&&this.applyToGtd(r)) n++; });
-    if(n) render();
-    return n;
+    let n=0, adopted=0;
+    for(const r of (this.rows||[])){
+      if(r.gtd_ref){ if(this.applyToGtd(r)) n++; }
+      else if(await this.adopt(r)) adopted++;
+    }
+    if(n||adopted) render();
+    if(adopted) toast(adopted+" project"+(adopted===1?"":"s")+" brought in from Family Money","ok");
+    return n+adopted;
   }
 };
 function refreshMoneyProjects(){

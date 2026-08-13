@@ -334,3 +334,21 @@ spaces anyway. Farm is the default choice for farm work, per Rodney.
 Pull happens on entering the projects views, not on every render, and an
 unchanged pull is a no-op. Concurrent edits in both apps are last-write-wins;
 this is stated in the modal rather than hidden.
+
+## Money-created projects reach the console (gtdcc-v57)
+
+Projects could be created in Family Money by anyone at manager tier (verified
+against RLS as Tapiwa: `fam_is_manager()` true, insert succeeds in both the
+family and farm spaces). But a project created there had no `gtd_ref`, so it
+never appeared in the GTD console — the sync only ran one way for new rows.
+
+`MoneyProjectService.adopt()` now creates the GTD project for any unlinked
+Money row and writes the new id back to `gtd_ref`, after which the pair syncs
+normally in both directions. The GTD project's notes record that it came from
+Money, and which space.
+
+Two guards, both tested:
+- An in-memory `adopted` set stops a row being adopted twice within a session.
+- If the write-back fails, the freshly created GTD project is **removed**
+  rather than left orphaned — otherwise every future sync would create another
+  copy of the same project.
