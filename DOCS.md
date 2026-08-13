@@ -311,3 +311,26 @@ logic ported across.
 **Lesson:** when mirroring a figure from another app, read that app's
 calculation rather than inferring it from the table names. Two of the three
 faults here were invisible from the schema alone.
+
+## Projects link to Family Money (gtdcc-v56)
+
+A GTD project can be pushed to the Money app, where it gains a budget,
+milestones and tagged spend. `MoneyProjectService` handles both directions.
+
+The join is `fam_projects.gtd_ref`, holding the GTD project id, with a unique
+partial index in the database — so pushing the same project twice updates the
+existing row rather than creating a second one.
+
+**Two-way:** name, outcome, status and target date. **One-way (Money only):**
+budget and milestones, since GTD has no field for them; pulling them back would
+mean inventing one. Status vocabularies differ and are mapped explicitly
+(`completed↔done`, `someday→on_hold`, `on-hold↔on_hold`).
+
+Push is from the project modal, which also states plainly what syncs and what
+does not. Only the family and TRJ Farms spaces are offered — private and
+business are PIN-protected in Money and projects are constrained to those two
+spaces anyway. Farm is the default choice for farm work, per Rodney.
+
+Pull happens on entering the projects views, not on every render, and an
+unchanged pull is a no-op. Concurrent edits in both apps are last-write-wins;
+this is stated in the modal rather than hidden.

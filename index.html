@@ -3069,6 +3069,93 @@ function refreshFamMoney(){
   const before=sig();
   FamMoneyService.load().then(()=>{ if(sig()!==before) render(); }).catch(()=>{});
 }
+/* ============================================================
+   PROJECTS <-> FAMILY MONEY
+   A GTD project can be pushed to the Money app, where it gains a budget,
+   milestones and tagged spend. The shared key is fam_projects.gtd_ref, which
+   carries a unique index, so pushing twice updates rather than duplicating.
+   Two-way on name, outcome, status and target date. Budget and milestones
+   exist only in Money — GTD has no field for them, so they never sync back.
+   ============================================================ */
+const MONEY_SPACES={family:"Family",farm:"TRJ Farms"};
+const MoneyProjectService={
+  rows:null, loadedAt:0, inflight:null,
+  /* GTD status vocabulary is richer than Money's; map rather than assume. */
+  toMoneyStatus(s){
+    return s==="completed"?"done":s==="cancelled"?"cancelled":
+           (s==="someday"||s==="on-hold")?"on_hold":"active";
+  },
+  toGtdStatus(s){
+    return s==="done"?"completed":s==="cancelled"?"cancelled":s==="on_hold"?"on-hold":"active";
+  },
+  async load(force){
+    if(!CloudService.signedIn()) return null;
+    if(this.inflight) return this.inflight;                       // single-flight
+    if(!force && this.rows && Date.now()-this.loadedAt<120000) return this.rows;
+    this.inflight=(async()=>{
+      try{
+        const r=await CloudService.api("fam_projects?select=id,name,outcome,status,budget,currency,target_date,space,gtd_ref,gtd_synced_at,archived"+
+          "&archived=eq.false&or=(space.eq.family,space.eq.farm)",{timeoutMs:8000});
+        this.rows=Array.isArray(r)?r:[];
+        this.loadedAt=Date.now();
+      }catch(e){ if(!this.rows) this.rows=[]; }
+      finally{ this.inflight=null; }
+      return this.rows;
+    })();
+    return this.inflight;
+  },
+  forGtd(id){ return (this.rows||[]).find(r=>r.gtd_ref===id)||null; },
+  isLinked(id){ return !!this.forGtd(id); },
+  /* Push: create or update the Money row from the GTD project. */
+  async push(p,space){
+    const existing=this.forGtd(p.id);
+    const body={
+      name:p.name,
+      outcome:p.desiredOutcome||null,
+      status:this.toMoneyStatus(p.status),
+      target_date:p.targetDate||null,
+      gtd_ref:p.id,
+      gtd_synced_at:new Date().toISOString()
+    };
+    if(existing){
+      await CloudService.api("fam_projects?id=eq."+existing.id,{method:"PATCH",body:body});
+    }else{
+      body.space=(space==="farm")?"farm":"family";
+      body.space_owner=null;
+      await CloudService.api("fam_projects",{method:"POST",body:body});
+    }
+    await this.load(true);
+    return this.forGtd(p.id);
+  },
+  /* Pull: bring Money's edits back. Only the four shared fields, and only
+     where they actually differ, so an unchanged pull is a no-op. */
+  applyToGtd(row){
+    const p=ProjectService.get(row.gtd_ref); if(!p) return false;
+    const want={
+      name:row.name,
+      desiredOutcome:row.outcome||"",
+      status:this.toGtdStatus(row.status),
+      targetDate:row.target_date||null
+    };
+    const diff={};
+    Object.keys(want).forEach(k=>{ if((p[k]||"")!==(want[k]||"")) diff[k]=want[k]; });
+    if(!Object.keys(diff).length) return false;
+    ProjectService.update(p.id,diff);
+    return true;
+  },
+  async syncAll(){
+    await this.load(true);
+    let n=0;
+    (this.rows||[]).forEach(r=>{ if(r.gtd_ref&&this.applyToGtd(r)) n++; });
+    if(n) render();
+    return n;
+  }
+};
+function refreshMoneyProjects(){
+  if(!CloudService.signedIn()) return;
+  MoneyProjectService.load().then(rows=>{ if(rows&&rows.length) render(); }).catch(()=>{});
+}
+
 function sumsHTML(s,emptyText){ const ks=Object.keys(s); return ks.length?ks.map(c=>`<div style="font-size:20px;font-weight:650;font-family:var(--mono)">${money(c,s[c])}</div>`).join(""):`<div style="font-size:20px;font-weight:650;font-family:var(--mono);color:var(--faint)">${emptyText||"—"}</div>`; }
 
 async function sha256(str){
@@ -3825,6 +3912,16 @@ UI.projectModal = function(id){
       <div class="field"><label>Target date</label><input id="pmTarget" type="date" value="${esc(p?.targetDate||"")}"></div>
     </div>
     <div class="field"><label>Notes</label><textarea id="pmNotes">${esc(p?.notes||"")}</textarea></div>
+    ${p&&CloudService.signedIn()?(()=>{
+      const linked=MoneyProjectService.forGtd(p.id);
+      return `<div class="field"><label>Family Money</label>
+        ${linked?`<div class="mono" style="font-size:12px;color:var(--ok)">Linked — ${esc(MONEY_SPACES[linked.space]||linked.space)} space${linked.budget!=null?` · budget ${esc(String(linked.currency||"GBP"))} ${esc(String(linked.budget))}`:" · no budget set"}</div>
+          <div class="mono" style="font-size:10.5px;color:var(--faint);margin-top:3px">Name, outcome, status and target date sync both ways. Budget and milestones live in Money only.</div>
+          <button class="btn sm" id="pmMoneyPush" style="margin-top:6px">Update Money now</button>`
+        :`<select id="pmMoneySpace" style="max-width:200px">${Object.keys(MONEY_SPACES).map(k=>`<option value="${k}">${esc(MONEY_SPACES[k])} space</option>`).join("")}</select>
+          <button class="btn sm" id="pmMoneyPush" style="margin-top:6px">Send to Family Money</button>
+          <div class="mono" style="font-size:10.5px;color:var(--faint);margin-top:3px">Adds it to Money so you can set a budget, milestones and track spend.</div>`}</div>`;
+    })():""}
     <div class="modalfoot">
       ${p?'<div class="left"><button class="btn danger sm" id="pmDelete">Delete project</button></div>':""}
       <button class="btn" data-close="1">Cancel</button>
@@ -3836,6 +3933,23 @@ UI.projectModal = function(id){
     if(!fields.name){ toast("A project needs a name","warn"); return; }
     if(p) ProjectService.update(p.id,fields); else { const np=ProjectService.create(fields); AppState.currentProjectId=np.id; AppState.currentView="project"; }
     closeModal(); render();
+  };
+  const pmPush=$("#pmMoneyPush");
+  if(pmPush) pmPush.onclick=async()=>{
+    // Save any edits first, so what lands in Money is what is on screen
+    const fields={name:$("#pmName").value.trim(),desiredOutcome:$("#pmOutcome").value.trim(),status:$("#pmStatus").value,targetDate:$("#pmTarget").value||null};
+    if(!fields.name){ toast("A project needs a name","warn"); return; }
+    ProjectService.update(p.id,fields);
+    pmPush.disabled=true; pmPush.textContent="Sending…";
+    try{
+      const sel=$("#pmMoneySpace");
+      const row=await MoneyProjectService.push(ProjectService.get(p.id),sel?sel.value:"family");
+      toast(row?("In Family Money — "+(MONEY_SPACES[row.space]||row.space)+" space"):"Sent to Family Money","ok");
+      UI.projectModal(p.id);
+    }catch(e){
+      pmPush.disabled=false; pmPush.textContent="Send to Family Money";
+      toast((e&&e.message)||"Could not reach Family Money","warn");
+    }
   };
   if(p) $("#pmDelete").onclick=()=>{closeModal(); ProjectService.remove(p.id); go("projects");};
   $("#pmName").focus();
@@ -4000,6 +4114,10 @@ function bindView(){
     e.stopPropagation(); setCoachCount(b.dataset.coachn); render();
   }));
   if(v==="focus"||v==="finance") refreshFamMoney();
+  if(v==="projects"||v==="project"){
+    // Bring Money's edits back when looking at projects, not on every render
+    if(CloudService.signedIn()) MoneyProjectService.syncAll().catch(()=>{});
+  }
   if(v==="focus"){ fillFocusMoney(); const ch=$("#coachHide"); if(ch) ch.onclick=()=>{ localStorage.setItem("gtdcc-coach-hide",todayStr()); render(); }; }
   if(v==="people"){ fillPeople(); const pr=$("#pplRefresh"); if(pr) pr.onclick=fillPeople; const pa=$("#pplAddBtn"); if(pa) pa.onclick=openAddPerson; }
   $$("#view [data-note]").forEach(el=>el.addEventListener("click",()=>openNoteEditor(el.dataset.note)));

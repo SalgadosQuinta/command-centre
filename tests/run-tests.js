@@ -1271,6 +1271,105 @@ function extractObj(src, name){
     assert(G.waitingRanked().every(t=>t.title !== 'A subtask'), 'subtasks stay under their parent, not in the waiting roll-up');
   }
 
+  console.log('--- Projects: push to Family Money and sync back ---');
+  {
+    const { JSDOM } = require('jsdom');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    let famProjects = [];
+    let posts = [], patches = [];
+    const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
+      beforeParse(w){
+        w.fetch=(url, opts)=>{
+          opts = opts || {};
+          const u = String(url);
+          let payload = '[]';
+          if(u.includes('fam_projects')){
+            if(opts.method === 'POST'){ const b = JSON.parse(opts.body); b.id = 'fp' + (famProjects.length+1); famProjects.push(b); posts.push(b); }
+            else if(opts.method === 'PATCH'){ const b = JSON.parse(opts.body); patches.push(b);
+              const id = /id=eq\.([^&]+)/.exec(u)[1];
+              Object.assign(famProjects.find(x=>x.id===id), b); }
+            else payload = JSON.stringify(famProjects);
+          }
+          return Promise.resolve({ok:true,status:200,text:()=>Promise.resolve(payload),json:()=>Promise.resolve(JSON.parse(payload))});
+        };
+      }});
+    await new Promise(r=>setTimeout(r,600));
+    const w=dom.window, d2=w.document;
+    w.eval('AppState').data = w.eval('demoData')();
+    w.eval('CloudService').session={access_token:'AT', user:{id:'me', email:'r@x.com'}};
+    const PS = w.eval('ProjectService'), MP = w.eval('MoneyProjectService');
+
+    const proj = PS.create({name:'Borehole at the farm', desiredOutcome:'Water to the top paddock',
+      status:'active', targetDate:'2026-10-01'});
+    await MP.load(true);
+    assert(!MP.isLinked(proj.id), 'a new GTD project is not linked to Money');
+
+    // Push
+    const row = await MP.push(PS.get(proj.id), 'farm');
+    assert(posts.length === 1, 'one project created in Money');
+    assert(posts[0].gtd_ref === proj.id, 'the Money row carries the GTD id as the join key');
+    assert(posts[0].space === 'farm', 'farm projects land in the farm space as chosen');
+    assert(posts[0].name === 'Borehole at the farm' && posts[0].outcome === 'Water to the top paddock',
+      'name and outcome carried across');
+    assert(posts[0].status === 'active', 'status mapped');
+    assert(posts[0].target_date === '2026-10-01', 'target date carried across');
+    assert(MP.isLinked(proj.id), 'the project now reports as linked');
+
+    // Pushing twice must update, not duplicate — the unique index on gtd_ref
+    PS.update(proj.id, {name:'Borehole — top paddock'});
+    await MP.push(PS.get(proj.id), 'farm');
+    assert(posts.length === 1, 'a second push creates nothing new');
+    assert(patches.length === 1 && patches[0].name === 'Borehole — top paddock', 'it updates the existing row');
+    assert(famProjects.length === 1, 'still exactly one Money project for this GTD project');
+
+    // Status mapping both ways
+    assert(MP.toMoneyStatus('completed') === 'done', 'completed maps to done');
+    assert(MP.toMoneyStatus('someday') === 'on_hold', 'someday maps to on hold');
+    assert(MP.toGtdStatus('done') === 'completed', 'and back again');
+    assert(MP.toGtdStatus('on_hold') === 'on-hold', 'on hold maps back');
+
+    // Pull: an edit made in Money comes back to GTD
+    famProjects[0].name = 'Borehole (renamed in Money)';
+    famProjects[0].status = 'done';
+    famProjects[0].target_date = '2026-11-15';
+    famProjects[0].budget = 5000;
+    const n = await MP.syncAll();
+    assert(n === 1, 'one project updated from Money');
+    const back = PS.get(proj.id);
+    assert(back.name === 'Borehole (renamed in Money)', 'the name syncs back');
+    assert(back.status === 'completed', 'status syncs back and is mapped to GTD vocabulary');
+    assert(back.targetDate === '2026-11-15', 'target date syncs back');
+    assert(back.budget === undefined, 'budget stays in Money — GTD has no field for it');
+
+    // An unchanged pull must be a no-op, not a write
+    assert(await MP.syncAll() === 0, 'syncing again changes nothing');
+
+    // The modal offers the control and states the link honestly
+    w.eval('UI').projectModal(proj.id);
+    await new Promise(r=>setTimeout(r,200));
+    let mh = d2.getElementById('modalHost').innerHTML;
+    assert(/Linked/.test(mh), 'the modal says the project is linked');
+    assert(/TRJ Farms/.test(mh), 'and which space it lives in');
+    assert(/budget/i.test(mh), 'and mentions the budget held in Money');
+    assert(d2.getElementById('pmMoneyPush'), 'an update control is offered');
+
+    // CLICK-THROUGH: push an unlinked project from the modal
+    const p2 = PS.create({name:'Kitchen refit', status:'active'});
+    w.eval('UI').projectModal(p2.id);
+    await new Promise(r=>setTimeout(r,200));
+    mh = d2.getElementById('modalHost').innerHTML;
+    assert(/Send to Family Money/.test(mh), 'an unlinked project offers the send action');
+    const spaceSel = d2.getElementById('pmMoneySpace');
+    assert(spaceSel && /Family/.test(spaceSel.innerHTML) && /TRJ Farms/.test(spaceSel.innerHTML),
+      'both permitted spaces offered, and only those');
+    assert(!/Private|Business/.test(spaceSel.innerHTML), 'PIN-protected spaces are not offered');
+    spaceSel.value = 'family';
+    d2.getElementById('pmMoneyPush').click();
+    await new Promise(r=>setTimeout(r,350));
+    assert(posts.length === 2, 'clicking actually creates the Money project');
+    assert(posts[1].space === 'family' && posts[1].gtd_ref === p2.id, 'created in the chosen space, linked back');
+  }
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
