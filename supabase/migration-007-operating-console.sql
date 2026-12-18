@@ -1,0 +1,3 @@
+-- Migration 007: operating console tables (run 18 Dec 2026 via the SQL editor)
+-- op_areas, op_captures, op_items, op_threads; owner only RLS. See index.html.
+-- Safety copy taken first into schema backup_20261218 (transactions, cloud_tasks, profiles, user_state).

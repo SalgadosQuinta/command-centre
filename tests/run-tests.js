@@ -8,7 +8,7 @@ const path = require('path');
 const { JSDOM } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
-const gtdSrc = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+const gtdSrc = [...fs.readFileSync(path.join(ROOT, 'legacy.html'), 'utf8')
   .matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
 const tasksSrc = [...fs.readFileSync(path.join(ROOT, 'tasks', 'index.html'), 'utf8')
   .matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n');
@@ -185,7 +185,7 @@ function extractObj(src, name){
 
   console.log('--- Rail reorganisation ---');
   {
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     ['Engage','Process','Do','People &amp; work','Money','Horizons','Library','Reflect','System'].forEach(sec=>{
       assert(gtd.includes('>' + sec + '</div>'), 'rail section present: ' + sec.replace('&amp;','&'));
     });
@@ -212,7 +212,7 @@ function extractObj(src, name){
 
   console.log('--- Rail: collapsible sections ---');
   {
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtd.includes('navFoldEnsureVisible'), 'fold logic present with view auto-unfold');
     assert(gtd.includes('id="navFoldAll"') && gtd.includes('id="navUnfoldAll"'), 'fold-all / unfold-all controls present');
     // functional: jsdom with a stub rail
@@ -250,7 +250,7 @@ function extractObj(src, name){
     const clean = cs({bills:[],income:[],payments:[],expenses:[],debts:[{balance:0,currency:'GBP'}]}, '2026-07-18');
     assert(clean.hasDebt===false, 'zero balances = debt free');
 
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtd.includes('data-view="money"'), 'Money nav button present');
     assert(gtd.includes('>Pipeline</button>'), 'Finance renamed Pipeline in nav');
     assert(gtd.includes('<h1>Pipeline</h1>'), 'view retitled Pipeline');
@@ -262,7 +262,7 @@ function extractObj(src, name){
 
   console.log('--- Mobile menu: top accordion grouped like the rail ---');
   {
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const i = gtd.indexOf('const mm=$("#mobMore")');
     const sheet = gtd.slice(i, i+4200);
     ['Engage','Process','Do','People & work','Money','Horizons','Library','Reflect','System'].forEach(g=>{
@@ -276,7 +276,7 @@ function extractObj(src, name){
 
   console.log('--- WhatsApp notifications ---');
   {
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(fs.existsSync(path.join(ROOT,'supabase/functions/notify-whatsapp/index.ts')), 'notify-whatsapp edge function file present');
     const fnSrc = fs.readFileSync(path.join(ROOT,'supabase/functions/notify-whatsapp/index.ts'),'utf8');
     assert(fnSrc.includes('api.callmebot.com') && fnSrc.includes('encodeURIComponent'), 'edge function calls CallMeBot with encoded params');
@@ -306,7 +306,7 @@ function extractObj(src, name){
 
   console.log('--- Mobile accordion behaviour hooks ---');
   {
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtd.includes('id="mobMenu"') && gtd.includes('id="mobScrim"'), 'menu panel and scrim exist');
     assert(gtd.includes('mviews tiles'), 'More menu renders view tiles');
     assert(gtd.includes('msec static'), 'section labels are static, no dropdown accordion');
@@ -317,7 +317,7 @@ function extractObj(src, name){
 
   console.log('--- GTD notification admin (all task people) ---');
   {
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtd.includes('id="npAdmin"'), 'Settings has the WhatsApp admin card');
     assert(gtd.includes('AppState.currentView==="settings") fillNotifyAdmin()'), 'admin fill hooked to the Settings view');
     assert(gtd.includes('fam_members?select=user_id'), 'family membership fetched for differentiation');
@@ -362,7 +362,7 @@ function extractObj(src, name){
 
   console.log('--- Static: wiring present in built files ---');
   {
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtd.includes('id="pplAddTask"'), 'Add task button in person view');
     assert(gtd.includes('notes,priority,attachments'), 'person view query includes attachments');
     assert(/tasksapp-v\d+/.test(fs.readFileSync(path.join(ROOT,'tasks','sw.js'),'utf8')), 'tasks SW cache versioned');
@@ -425,7 +425,7 @@ function extractObj(src, name){
 
   console.log('--- Static: Next actions ranges + Calendar day mode ---');
   {
-    const gtd = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtd.includes('rangeBtn("day","Day")') && gtd.includes('rangeBtn("week","Week")') && gtd.includes('rangeBtn("month","Month")'), 'Day/Week/Month buttons in Next actions');
     assert(gtd.includes('data-nextrange]").forEach'), 'range buttons wired');
     assert(gtd.includes('data-calmode="day"'), 'Calendar has a Day mode button');
@@ -440,7 +440,7 @@ function extractObj(src, name){
     assert(ta.includes('function rangeSpan()') && ta.includes('const inRange='), 'tasks app range helpers present');
     assert(ta.includes('dateGroupHTML(open.filter(inRange),true)') && ta.includes('dateGroupHTML(open.filter(inRange),false)'), 'both tabs honour the range');
     assert(ta.includes('[data-range]").forEach'), 'tasks app range buttons wired');
-    const gtd2 = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd2 = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtd2.includes('data-pplrange') && gtd2.includes('[data-pplrange]").forEach'), 'people view range buttons present and wired');
     assert(gtd2.includes('pplInRange(t.due_date)'), 'people view cloud tasks filtered by range');
   }
@@ -486,7 +486,7 @@ function extractObj(src, name){
     await Promise.all([TO.replay(), TO.replay(), TO.replay()]);
     assert(TO.q().length === 0 && posts === 1, 'queued task synced exactly once even under concurrent replays (posts=' + posts + ')');
 
-    const gtd3 = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtd3 = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtd3.includes('capturedCloudIds'), 'capture dedupe ledger present');
     assert(gtd3.includes('!r.category') && gtd3.includes('status:"inbox"'), 'only uncategorised tasks captured, into Inbox');
     assert(gtd3.includes('source:"tasksapp"'), 'captured tasks carry provenance and cloud link');
@@ -494,7 +494,7 @@ function extractObj(src, name){
 
   console.log('--- Pipeline timeline demarcation ---');
   {
-    const gtdT = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdT = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtdT.includes('function timelineMarked'), 'console has timeline marker helper');
     assert(gtdT.includes('timelineMarked(pending, x=>x.expectedDate, incRow)'), 'revenue list marked by month/week');
     assert(gtdT.includes('timelineMarked(outs, x=>x.dueDate, outRow)'), 'payments list marked by month/week');
@@ -503,7 +503,7 @@ function extractObj(src, name){
   console.log('--- Outlook button actually fires from the drawer ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     let opened = [];
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
       beforeParse(w){
@@ -528,7 +528,7 @@ function extractObj(src, name){
 
   console.log('--- Scheduled time + Outlook ---');
   {
-    const gtdO = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdO = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtdO.includes('id="tdSchedTime"') && gtdO.includes('scheduledTime:$("#tdSchedTime")'), 'time field present and saved');
     assert(gtdO.includes('function outlookComposeURL'), 'Outlook compose helper present');
     assert(gtdO.includes('outlook.office.com/calendar/0/deeplink/compose'), 'deep link targets Outlook compose');
@@ -546,7 +546,7 @@ function extractObj(src, name){
   }
   console.log('--- Mobile photo capture ---');
   {
-    const gtdP = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdP = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtdP.includes('downscale and recompress'), 'large photos compressed, not rejected');
     assert(gtdP.includes('toDataURL("image/jpeg",0.82)') && gtdP.includes('MAX=1568'), 'canvas downscale to 1568px JPEG');
     assert(!gtdP.includes('is too large (max ~4.5 MB)'), 'hard 4.5MB rejection removed');
@@ -556,7 +556,7 @@ function extractObj(src, name){
   console.log('--- All outstanding view ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
       beforeParse(w){ w.fetch=()=>Promise.resolve({ok:true,status:200,text:()=>Promise.resolve('[]'),json:()=>Promise.resolve({})}); }});
     await new Promise(r=>setTimeout(r,600));
@@ -617,7 +617,7 @@ function extractObj(src, name){
   console.log('--- Next actions: context filter toggles ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
       beforeParse(w){ w.fetch=()=>Promise.resolve({ok:true,status:200,text:()=>Promise.resolve('[]'),json:()=>Promise.resolve({})}); }});
     await new Promise(r=>setTimeout(r,600));
@@ -676,7 +676,7 @@ function extractObj(src, name){
   console.log('--- Subtasks: convert a task into a subtask of another ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
       beforeParse(w){ w.fetch=()=>Promise.resolve({ok:true,status:200,text:()=>Promise.resolve('[]'),json:()=>Promise.resolve({})}); }});
     await new Promise(r=>setTimeout(r,600));
@@ -791,7 +791,7 @@ function extractObj(src, name){
   console.log('--- Delegation accepts any name, not just app accounts ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(!gtdHtml.includes('No people have accounts yet'), 'the "no accounts" dead end is gone');
     assert(gtdHtml.includes('id="dlPerson" list="dlPeopleList"'), 'delegate modal uses a free-text input with suggestions');
     assert(!/<select id="dlPerson"/.test(gtdHtml), 'the fixed people dropdown is removed');
@@ -866,7 +866,7 @@ function extractObj(src, name){
   console.log('--- Smart capture: notes and free-text delegation ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
       beforeParse(w){ w.fetch=()=>Promise.resolve({ok:true,status:200,text:()=>Promise.resolve('[]'),json:()=>Promise.resolve({})}); }});
     await new Promise(r=>setTimeout(r,600));
@@ -949,7 +949,7 @@ function extractObj(src, name){
     assert(vm.runInContext('extractArray', ctx)(escd, 'tasks').length === 2, 'escaped quotes do not end the string early');
 
     // The console must say so rather than quietly showing a short list
-    const gtdSrc = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdSrc = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtdSrc.includes('CUT SHORT'), 'the review screen warns when the analysis was capped');
     assert(gtdSrc.includes('Proposed tasks (${tasks.length})'), 'the count is shown so a short list is obvious');
   }
@@ -977,7 +977,7 @@ function extractObj(src, name){
     assert(kept.length === 1 && kept[0].title === 'Scope Power Platform governance',
       'sweep dedupe ignores case and punctuation, and drops blanks (kept ' + kept.length + ')');
 
-    const gtdSrc = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdSrc = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     assert(gtdSrc.includes('MAY BE INCOMPLETE'), 'console warns when fewer tasks came back than were counted');
     assert(gtdSrc.includes('found on a second pass'), 'recovered tasks are attributed honestly');
   }
@@ -985,7 +985,7 @@ function extractObj(src, name){
   console.log('--- Next actions: group headings sort by value, not by label text ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
       beforeParse(w){ w.fetch=()=>Promise.resolve({ok:true,status:200,text:()=>Promise.resolve('[]'),json:()=>Promise.resolve({})}); }});
     await new Promise(r=>setTimeout(r,600));
@@ -1058,7 +1058,7 @@ function extractObj(src, name){
   console.log('--- Money row: mirrors the Family Money planner ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const famBlock = gtdHtml.slice(gtdHtml.indexOf('const FamMoneyService'), gtdHtml.indexOf('function famTileHTML'));
     assert(/space=eq\.family/.test(famBlock), 'only the Family space is queried');
     assert(!/space=eq\.(private|business|farm)/.test(famBlock), 'the money queries never touch the PIN-protected spaces');
@@ -1160,7 +1160,7 @@ function extractObj(src, name){
   console.log('--- Coach: two or three suggestions ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
       beforeParse(w){ w.fetch=()=>Promise.resolve({ok:true,status:200,text:()=>Promise.resolve('[]'),json:()=>Promise.resolve({})}); }});
     await new Promise(r=>setTimeout(r,600));
@@ -1206,7 +1206,7 @@ function extractObj(src, name){
   console.log('--- Focus: Waiting for lists everything, most pressing first ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',
       beforeParse(w){ w.fetch=()=>Promise.resolve({ok:true,status:200,text:()=>Promise.resolve('[]'),json:()=>Promise.resolve({})}); }});
     await new Promise(r=>setTimeout(r,600));
@@ -1274,7 +1274,7 @@ function extractObj(src, name){
   console.log('--- Projects: push to Family Money and sync back ---');
   {
     const { JSDOM } = require('jsdom');
-    const gtdHtml = fs.readFileSync(path.join(ROOT,'index.html'),'utf8');
+    const gtdHtml = fs.readFileSync(path.join(ROOT,'legacy.html'),'utf8');
     let famProjects = [];
     let posts = [], patches = [];
     const dom = new JSDOM(gtdHtml, {runScripts:'dangerously', url:'https://example.test/',

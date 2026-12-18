@@ -1,6 +1,6 @@
 /* GTD Command Centre service worker */
-const CACHE = 'gtdcc-v57';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'gtdcc-op1';
+const ASSETS = ['./', './index.html', './legacy.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

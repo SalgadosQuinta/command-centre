@@ -1,4 +1,12 @@
-# GTD Command Centre
+# Rodney Console
+
+Operating console rebuilt December 2026 (index.html): home with Langham Hall first, then Mullway, JumbiTech, TRJ Farms and Supply Relay; one inbox with suggested area tags and one click filing; Claude threads tracker; Money view over Brandon's ledger (transactions). New tables are prefixed op_ (migration 007, owner only RLS). The previous GTD console is kept at legacy.html. Brandon's app (tasks/) is unchanged.
+
+Tests: `node tests/console-tests.js` (new console) and `node tests/run-tests.js` (legacy and tasks app). Bump APP_BUILD in index.html and CACHE in sw.js together on every deploy.
+
+---
+
+# GTD Command Centre (legacy)
 
 Personal productivity platform built on the Getting Things Done method.
 
