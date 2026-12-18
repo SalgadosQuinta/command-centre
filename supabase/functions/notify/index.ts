@@ -16,8 +16,9 @@ Deno.serve(async (req) => {
     const supaUrl = Deno.env.get("SUPABASE_URL")!;
     const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
     const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const pub = Deno.env.get("VAPID_PUBLIC_KEY"), priv = Deno.env.get("VAPID_PRIVATE_KEY");
-    const subject = Deno.env.get("VAPID_SUBJECT") || "mailto:admin@example.com";
+    const clean = (x) => (x || "").replace(/^\s*=\s*/, "").trim(); // secrets were saved as VAPID_PRIVATE_KE and with a leading "= "
+    const pub = clean(Deno.env.get("VAPID_PUBLIC_KEY")), priv = clean(Deno.env.get("VAPID_PRIVATE_KEY") || Deno.env.get("VAPID_PRIVATE_KE"));
+    const subject = clean(Deno.env.get("VAPID_SUBJECT")) || "mailto:rodney@mullway.com";
     if (!pub || !priv) return json({ error: "VAPID secrets not set" }, 500);
     webpush.setVapidDetails(subject, pub, priv);
 
