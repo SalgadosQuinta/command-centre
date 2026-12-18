@@ -56,6 +56,17 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:7px 6px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
 th{color:var(--mute);font-weight:500;border-top:0}
 td.r,th.r{text-align:right}
+/* Desktop: use the width */
+@media (min-width:1100px){
+  main{max-width:1440px;padding:22px 28px 60px}
+  .desk{display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr);gap:18px;align-items:start}
+  .desk>.side{position:sticky;top:110px}
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+  .inboxdesk{display:grid;grid-template-columns:minmax(340px,1fr) minmax(0,2fr);gap:18px;align-items:start}
+  .inboxdesk>.side{position:sticky;top:110px}
+  textarea{min-height:200px}
+}
 </style>
 </head>
 <body>
@@ -67,7 +78,7 @@ td.r,th.r{text-align:right}
 <div id="toast"></div>
 <script>
 "use strict";
-const APP_BUILD = "op-1";
+const APP_BUILD = "op-2";
 const CLOUD = {
   url: "https://ejlsbydsqjbxfwmvlapm.supabase.co",
   key: "sb_publishable_hB7hrrTkLMNh6FrH_FTUSg_cxIlM9Nt"
@@ -244,7 +255,7 @@ const Views = {
     let h=`<div class="row" style="margin-bottom:12px">
       <button class="gold" data-go="inbox">Capture</button>
       <span class="muted">${inbox} in inbox &middot; ${half} Claude thread${half===1?"":"s"} still open</span></div>`;
-    h+=`<div class="grid">`;
+    h+=`<div class="desk"><div><div class="grid">`;
     areas.forEach((a,i)=>{
       const its=Data.items.filter(x=>x.area_id===a.id);
       const open=its.filter(x=>x.kind==="action"&&x.status==="open");
@@ -255,18 +266,22 @@ const Views = {
         ${dec.length?`<div class="muted" style="margin-top:8px">Recent decisions</div>`+dec.map(x=>`<div>${esc(x.title)}</div>`).join(""):""}
       </div>`;
     });
-    h+=`</div>`;
+    h+=`</div></div><div class="side">`;
+    const openTh=Data.threads.filter(t=>t.status==="open"||t.status==="half_done").slice(0,6);
+    h+=`<div class="card"><div class="spread"><h3>Inbox</h3><a href="#inbox">Open</a></div>`+(Data.captures.length?Data.captures.slice(0,4).map(c=>`<div style="margin-top:6px">${esc(c.summary||titleFrom(c.raw_text))}</div>`).join(""):`<div class="empty">Inbox is clear.</div>`)+`</div>`;
+    h+=`<div class="card"><div class="spread"><h3>Claude threads still open</h3><a href="#threads">Open</a></div>`+(openTh.length?openTh.map(t=>`<div style="margin-top:6px">${esc(t.title)} <span class="chip${t.status==="half_done"?" warn":""}">${THREAD_STATUS[t.status]}</span></div>`).join(""):`<div class="empty">None open.</div>`)+`</div>`;
     if(bal.length){
       h+=`<div class="card"><div class="spread"><h3>Money</h3><a href="#money">Open</a></div>`+bal.map(b=>`<div class="spread"><span>${esc(b.name)}</span><span class="num${b.balance<0?" neg":""}">${money(b.balance,b.currency)}</span></div>`).join("")+`</div>`;
     }
+    h+=`</div></div>`;
     return h;
   },
   inbox(){
     const speech=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
-    let h=`<h2>Inbox</h2><div class="card"><label for="cap">Say or type anything. It is saved exactly as written, then tagged for you to review.</label>
+    let h=`<h2>Inbox</h2><div class="inboxdesk"><div class="side"><div class="card"><label for="cap">Say or type anything. It is saved exactly as written, then tagged for you to review.</label>
       <textarea id="cap" placeholder="Ramble away..."></textarea>
-      <div class="row" style="margin-top:8px"><button id="capSave">Save to inbox</button>${speech?'<button id="mic" class="ghost mic">Dictate</button>':""}</div></div>`;
-    if(!Data.captures.length) return h+`<div class="empty">Inbox is clear.</div>`;
+      <div class="row" style="margin-top:8px"><button id="capSave">Save to inbox</button>${speech?'<button id="mic" class="ghost mic">Dictate</button>':""}</div></div></div><div>`;
+    if(!Data.captures.length) return h+`<div class="empty">Inbox is clear.</div></div></div>`;
     Data.captures.forEach(c=>{
       const sug=c.suggested_area_id&&Data.area(c.suggested_area_id);
       h+=`<div class="card" data-cap="${c.id}">
@@ -279,7 +294,7 @@ const Views = {
           <button class="ghost small" data-discard="${c.id}">Discard</button>
         </div></div>`;
     });
-    return h;
+    return h+`</div></div>`;
   },
   area(id){
     const a=Data.area(id); if(!a) return `<div class="empty">Area not found.</div>`;
@@ -288,7 +303,7 @@ const Views = {
       <select id="newKind" style="width:auto"><option value="action">Action</option><option value="decision">Decision</option><option value="note">Note</option></select>
       <input id="newTitle" placeholder="Add an item" style="flex:1;min-width:180px">
       <input id="newDue" type="date" style="width:auto">
-      <button id="addItem" data-area="${id}">Add</button></div></div>`;
+      <button id="addItem" data-area="${id}">Add</button></div></div><div class="cols3">`;
     ["action","decision","note"].forEach(k=>{
       const list=its.filter(x=>x.kind===k).sort((x,y)=>(x.status==="done")-(y.status==="done"));
       h+=`<div class="card"><h3>${KIND_LABEL[k]}s</h3>`+(list.length?list.map(x=>`<div class="item${x.status==="done"?" done":""}">
@@ -297,7 +312,7 @@ const Views = {
         <div class="muted">${fmtDate(x.created_at)}${x.due_date?` &middot; due ${fmtDate(x.due_date)}`:""}</div></div>
         <button class="ghost small" data-drop="${x.id}" title="Remove">Remove</button></div>`).join(""):`<div class="empty">None yet.</div>`)+`</div>`;
     });
-    return h;
+    return h+`</div>`;
   },
   threads(){
     let h=`<h2>Claude threads</h2><div class="card"><h3>Add a thread</h3>
@@ -324,7 +339,7 @@ const Views = {
   },
   money(){
     const bal=balances(Data.ledger);
-    let h=`<h2>Money</h2>`;
+    let h=`<h2>Money</h2><div class="desk"><div>`;
     h+=`<div class="card"><h3>Balances</h3>`+(bal.length?`<table><tr><th>Person</th><th class="r">Floats</th><th class="r">Spends</th><th class="r">Balance</th></tr>`+bal.map(b=>`<tr><td>${esc(b.name)}</td><td class="r">${money(b.floats,b.currency)}</td><td class="r">${money(b.spends,b.currency)}</td><td class="r num${b.balance<0?" neg":""}">${money(b.balance,b.currency)}</td></tr>`).join("")+`</table>`:`<div class="empty">No ledger entries.</div>`)+`</div>`;
     const people={}; Data.ledger.forEach(r=>{ people[r.person_id]=(r.person&&(r.person.display_name||r.person.email))||"Unknown"; });
     h+=`<div class="card"><h3>Give a float</h3><div class="row">
@@ -332,8 +347,8 @@ const Views = {
       <input id="flAmount" type="number" min="0.01" step="0.01" placeholder="Amount" style="width:120px">
       <select id="flCur" style="width:auto"><option>USD</option><option>GBP</option></select>
       <input id="flDesc" placeholder="Note (optional)" style="flex:1;min-width:150px">
-      <button id="flAdd"${Object.keys(people).length?"":" disabled"}>Add float</button></div></div>`;
-    h+=`<div class="card"><h3>Recent entries</h3>`+(Data.ledger.length?`<table><tr><th>Date</th><th>Person</th><th>Detail</th><th class="r">Amount</th></tr>`+Data.ledger.slice(0,40).map(r=>`<tr><td>${fmtDate(r.created_at)}</td><td>${esc((r.person&&(r.person.display_name||r.person.email))||"")}</td><td>${r.type==="float"?'<span class="chip ok">Float</span> ':""}${esc(r.description||"")}${r.receipt_path?' <span class="chip">Receipt</span>':""}</td><td class="r num${r.type==="spend"?" neg":""}">${r.type==="spend"?"-":""}${money(r.amount,r.currency)}</td></tr>`).join("")+`</table>`:`<div class="empty">Nothing yet.</div>`)+`</div>`;
+      <button id="flAdd"${Object.keys(people).length?"":" disabled"}>Add float</button></div></div></div><div class="side">`;
+    h+=`<div class="card"><h3>Recent entries</h3>`+(Data.ledger.length?`<table><tr><th>Date</th><th>Person</th><th>Detail</th><th class="r">Amount</th></tr>`+Data.ledger.slice(0,40).map(r=>`<tr><td>${fmtDate(r.created_at)}</td><td>${esc((r.person&&(r.person.display_name||r.person.email))||"")}</td><td>${r.type==="float"?'<span class="chip ok">Float</span> ':""}${esc(r.description||"")}${r.receipt_path?' <span class="chip">Receipt</span>':""}</td><td class="r num${r.type==="spend"?" neg":""}">${r.type==="spend"?"-":""}${money(r.amount,r.currency)}</td></tr>`).join("")+`</table>`:`<div class="empty">Nothing yet.</div>`)+`</div></div></div>`;
     return h;
   }
 };
